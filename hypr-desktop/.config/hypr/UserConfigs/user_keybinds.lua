@@ -1,0 +1,236 @@
+-- User keybind overrides.
+-- Add, override, or rebind keybinds here.
+--
+-- =============================================================================
+-- KEYBIND RULES & SYNTAX
+-- =============================================================================
+-- • bind("MODS", "KEY", action, [options])
+-- • unbind("MODS", "KEY")
+--
+-- Supported modifiers:
+--   "SUPER", "SHIFT", "CTRL", "ALT", or combinations like "SUPER SHIFT", "SUPER ALT"
+--
+-- Actions:
+--   • exec_cmd("command")       -> launches a terminal command or script
+--   • dispatch("dispatcher", [arg]) -> triggers a Hyprland dispatcher (e.g. killactive, togglefloating)
+--
+-- =============================================================================
+-- EXAMPLES
+-- =============================================================================
+--
+-- NOTE ON LUA REBINDS:
+--   Yes — same rule as Hyprlang applies in practice: if a key combo is already bound,
+--   unbind("MODS", "KEY") first, then bind(...) it to the new action.
+--   This keeps behavior explicit and avoids duplicate/conflicting binds.
+--
+-- 1. ADDING A BRAND NEW KEYBIND (combo not used by default):
+--    bind("SUPER", "Z", exec_cmd("ghostty"), { description = "Launch Ghostty" })
+--    bind("SUPER SHIFT", "V", exec_cmd("pavucontrol"), { description = "Audio Control" })
+--    bind("SUPER", "X", dispatch("killactive"), { description = "Close active window" })
+--
+-- 2. OVERRIDING AN EXISTING COMBO WITH A DIFFERENT APP/COMMAND:
+--    -- To replace what SUPER+Return opens (default: kitty):
+--    unbind("SUPER", "Return")
+--    bind("SUPER", "Return", exec_cmd("ghostty"), { description = "Launch Ghostty" })
+--
+-- 3. REBINDING / MOVING AN ACTION TO A NEW KEY COMBINATION:
+--    -- Example: Move File Manager from SUPER+E to SUPER+F, and use SUPER+E for Emacs:
+--    unbind("SUPER", "E")       -- unbind default file manager from SUPER+E
+--    unbind("SUPER", "F")       -- unbind whatever SUPER+F was doing (default: fake fullscreen)
+--    bind("SUPER", "F", exec_cmd("$HOME/.config/hypr/scripts/LaunchFileManager.sh '$files' '$term'"), { description = "File manager" })
+--    bind("SUPER", "E", exec_cmd("emacsclient -c -a 'emacs'"), { description = "Launch Emacs" })
+--
+-- 4. REBINDING COMPOSITOR DISPATCHERS (e.g. workspace, fullscreen, floating):
+--    unbind("SUPER", "Q")
+--    bind("SUPER", "Q", dispatch("killactive"), { description = "Close active window" })
+--    unbind("SUPER", "F") -- default fakefullscreen
+--    bind("SUPER SHIFT", "F", dispatch("fullscreen", "0"), { description = "Toggle fullscreen" })
+--    bind("SUPER ALT", "W", dispatch("workspace", "special:scratchpad"), { description = "Toggle scratchpad" })
+--
+-- 5. BIND OPTIONS (locked, repeating):
+--    -- locked = true     -> runs even when lockscreen is active (e.g. media keys)
+--    -- repeating = true  -> repeats when key is held down (e.g. volume / brightness)
+--    bind("CTRL ALT", "bracketright", exec_cmd("$HOME/.config/hypr/scripts/Brightness.sh --inc"), { description = "Brightness up", repeating = true })
+--    bind("", "XF86AudioMute", exec_cmd("$HOME/.config/hypr/scripts/Volume.sh --toggle"), { description = "Mute audio", locked = true })
+--
+-- =============================================================================
+local user_keybinds_helper = nil
+local submap_helper = nil
+do
+  local source = (debug.getinfo(1, "S") or {}).source or ""
+  local source_path = source:match("^@(.+)$")
+  local source_dir = source_path and source_path:match("^(.*)/[^/]+$") or nil
+  local home = os.getenv("HOME") or ""
+
+  -- Load a helper module from the first candidate path that defines what we
+  -- expect. Each helper is loaded exactly once, so a local copy always wins
+  -- over the shipped template and no module is executed twice.
+  local function load_helper(file_name, validate)
+    local candidate_paths = {
+      source_dir and (source_dir .. "/../lua/" .. file_name) or nil,
+      home ~= "" and (home .. "/.config/hypr/lua/" .. file_name) or nil,
+      home ~= "" and (home .. "/.config/hypr/" .. file_name) or nil,
+    }
+
+    local tried_paths = {}
+    for _, helper_path in ipairs(candidate_paths) do
+      if helper_path then
+        table.insert(tried_paths, helper_path)
+        local f = io.open(helper_path, "r")
+        if f then
+          f:close()
+          local loaded_ok, loaded_helpers = pcall(dofile, helper_path)
+          if loaded_ok and type(loaded_helpers) == "table" and validate(loaded_helpers) then
+            return loaded_helpers
+          end
+        end
+      end
+    end
+
+    return nil, tried_paths
+  end
+
+  local tried_paths
+  user_keybinds_helper, tried_paths = load_helper("user_keybinds_helper.lua", function(helpers)
+    return helpers.bind ~= nil
+  end)
+  if not user_keybinds_helper then
+    error("Failed to load user_keybinds_helper.lua from: " .. table.concat(tried_paths or {}, ", "))
+  end
+
+  -- submap_helper is optional: a missing or broken file must not take down all
+  -- user keybinds, so it degrades to a warning and the keybinds below still load.
+  submap_helper = load_helper("submap_helper.lua", function(helpers)
+    return helpers.submap ~= nil
+  end)
+end
+
+local exec_cmd = user_keybinds_helper.exec_cmd
+local dispatch = user_keybinds_helper.dispatch
+local bind = user_keybinds_helper.bind
+local unbind = user_keybinds_helper.unbind
+local submap = submap_helper and submap_helper.submap or nil
+if not submap then
+  print("[WARN] submap_helper.lua was not found; the submap.* helpers are unavailable. "
+    .. "Copy config/hypr/lua/submap_helper.lua to ~/.config/hypr/lua/ to enable them.")
+end
+
+-- =============================================================================
+-- DISPLAY LAYOUTS
+-- =============================================================================
+-- SUPER+ALT+D opens the layout menu for the monitor set in front of you.
+-- SUPER+ALT+W applies a layout named Work directly, which is also the fallback
+-- for when rofi will not start. Both combos were free: SUPER+ALT+H and
+-- SUPER+ALT+P are taken by "horizontal scroll right" and the KB-passthrough
+-- submap.
+bind(
+  "SUPER ALT",
+  "D",
+  exec_cmd("$HOME/.config/hypr/scripts/DisplayProfileMenu.sh"),
+  { description = "Display layouts: menu for this monitor set" }
+)
+bind(
+  "SUPER ALT",
+  "W",
+  -- A bare layout name is the controller's "apply this layout" verb, passed
+  -- after -- so a name that looks like an option stays data. Create a layout
+  -- called Work (menu -> Edit parameters) and this key applies it.
+  exec_cmd("$HOME/.config/hypr/scripts/DisplayProfile.sh -- Work"),
+  { description = "Display layouts: apply the layout named Work" }
+)
+
+-- =============================================================================
+-- LAPTOP PERSONAL KEYMAP
+-- =============================================================================
+-- These are the active bindings from the laptop UserKeybinds.conf. Every
+-- conflicting vendor bind is removed first so the personal mapping wins
+-- deterministically on the desktop profile too.
+local function rebind(mods, key, action, description, options)
+  unbind(mods, key)
+  options = options or {}
+  options.description = description
+  bind(mods, key, action, options)
+end
+
+rebind("CTRL", "SPACE", exec_cmd("pkill rofi || true && rofi -show drun -modi drun,filebrowser,run,window"), "app launcher")
+rebind("SUPER", "B", exec_cmd('xdg-open "https://"'), "open default browser")
+rebind("SUPER", "A", exec_cmd("pkill rofi || true && ags -t 'overview'"), "AGS desktop overview")
+rebind("CTRL ALT", "T", exec_cmd("$term"), "open terminal")
+rebind("SUPER", "E", exec_cmd("$files"), "file manager")
+
+rebind("SUPER", "C", dispatch("workspace", "name:calendar"), "calendar workspace")
+rebind("SUPER", "M", dispatch("workspace", "name:social"), "social workspace")
+rebind("SUPER SHIFT", "C", dispatch("movetoworkspace", "name:calendar"), "move window to calendar workspace")
+rebind("SUPER SHIFT", "M", dispatch("movetoworkspace", "name:social"), "move window to social workspace")
+
+rebind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), "help / cheat sheet")
+rebind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/Refresh.sh"), "refresh Waybar and menus")
+rebind("SUPER ALT", "E", exec_cmd("$HOME/.config/hypr/scripts/RofiEmoji.sh"), "emoji menu")
+rebind("SUPER ALT", "O", exec_cmd("$HOME/.config/hypr/scripts/ChangeBlur.sh"), "toggle blur")
+rebind("SUPER SHIFT", "G", exec_cmd("$HOME/.config/hypr/scripts/GameMode.sh"), "toggle game mode")
+rebind("SUPER ALT", "V", exec_cmd("$HOME/.config/hypr/scripts/ClipManager.sh"), "clipboard manager")
+rebind("SUPER CTRL", "R", exec_cmd("$HOME/.config/hypr/scripts/RofiThemeSelector.sh"), "Rofi theme selector")
+rebind("SUPER CTRL SHIFT", "R", exec_cmd("pkill rofi || true && $HOME/.config/hypr/scripts/RofiThemeSelector-modified.sh"), "modified Rofi theme selector")
+
+rebind("SUPER SHIFT", "F", dispatch("fullscreen", ""), "fullscreen")
+rebind("SUPER CTRL", "F", dispatch("fullscreen", "1"), "fake fullscreen / maximize")
+rebind("SUPER", "SPACE", dispatch("togglefloating", ""), "float current window")
+rebind("SUPER ALT", "SPACE", exec_cmd("$HOME/.config/hypr/scripts/Float-all-Windows.sh"), "float all windows")
+rebind("SUPER SHIFT", "Return", exec_cmd("$HOME/.config/hypr/scripts/Dropterminal.sh kitty"), "dropdown terminal")
+
+rebind("SUPER CTRL ALT", "B", exec_cmd("pkill -SIGUSR1 waybar"), "toggle Waybar")
+rebind("SUPER CTRL", "B", exec_cmd("$HOME/.config/hypr/scripts/WaybarStyles.sh"), "Waybar styles menu")
+rebind("SUPER ALT", "B", exec_cmd("$HOME/.config/hypr/scripts/WaybarLayout.sh"), "Waybar layout menu")
+
+rebind("SUPER", "W", exec_cmd("$HOME/.config/hypr/scripts/WallpaperSelect.sh"), "select wallpaper")
+rebind("SUPER SHIFT", "W", exec_cmd("$HOME/.config/hypr/scripts/WallpaperEffects.sh"), "wallpaper effects")
+rebind("CTRL ALT", "W", exec_cmd("$HOME/.config/hypr/scripts/WallpaperRandom.sh"), "random wallpaper")
+rebind("SUPER CTRL", "O", exec_cmd("$HOME/.config/hypr/scripts/ToggleOpacity.sh"), "toggle active window opacity")
+rebind("SUPER SHIFT", "K", exec_cmd("$HOME/.config/hypr/scripts/KeyBinds.sh"), "search keybinds")
+rebind("SUPER SHIFT", "A", exec_cmd("$HOME/.config/hypr/scripts/Animations.sh"), "animations menu")
+rebind("SUPER SHIFT", "O", exec_cmd("$HOME/.config/hypr/scripts/ZshChangeTheme.sh"), "change shell theme")
+rebind("SUPER ALT", "C", exec_cmd("$HOME/.config/hypr/UserScripts/RofiCalc.sh"), "calculator")
+
+-- =============================================================================
+-- LAPTOP BASE KEYMAP OVERRIDES
+-- =============================================================================
+-- These active choices lived in configs/Keybinds.conf and Laptops.conf rather
+-- than UserKeybinds.conf. They are still part of the laptop's effective setup,
+-- so restore every chord where the newer desktop defaults changed behavior.
+rebind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), "lock screen")
+rebind("SUPER", "N", exec_cmd("swaync-client -t -sw"), "notification panel")
+rebind("SUPER", "S", exec_cmd("systemctl suspend"), "suspend", { locked = true })
+
+-- Laptop Alt+Tab means "return to the previously focused workspace". The
+-- desktop vendor config had two window-cycle actions on this same chord.
+rebind("ALT", "Tab", dispatch("workspace", "previous"), "previous workspace")
+rebind("SUPER", "Tab", dispatch("workspace", "m+1"), "next workspace")
+rebind("SUPER SHIFT", "Tab", dispatch("workspace", "m-1"), "previous workspace")
+unbind("SUPER CTRL", "Tab")
+bind("SUPER CTRL", "Tab", hl.dsp.group.next(), { description = "change active window in group" })
+
+-- Laptop H/J/K/L navigation and resizing.
+rebind("CTRL ALT", "H", dispatch("resizeactive", "-50 0"), "resize left (-50)", { repeating = true })
+rebind("CTRL ALT", "L", dispatch("resizeactive", "50 0"), "resize right (+50)", { repeating = true })
+rebind("CTRL ALT", "K", dispatch("resizeactive", "0 -50"), "resize up (-50)", { repeating = true })
+rebind("CTRL ALT", "J", dispatch("resizeactive", "0 50"), "resize down (+50)", { repeating = true })
+rebind("SHIFT ALT", "H", dispatch("swapwindow", "l"), "swap window left")
+rebind("SHIFT ALT", "L", dispatch("swapwindow", "r"), "swap window right")
+rebind("SHIFT ALT", "K", dispatch("swapwindow", "u"), "swap window up")
+rebind("SHIFT ALT", "J", dispatch("swapwindow", "d"), "swap window down")
+rebind("ALT", "H", dispatch("movefocus", "l"), "focus left")
+rebind("ALT", "L", dispatch("movefocus", "r"), "focus right")
+rebind("ALT", "K", dispatch("movefocus", "u"), "focus up")
+rebind("ALT", "J", dispatch("movefocus", "d"), "focus down")
+
+-- Laptop screenshot layout. Laptops.conf's ALT+Print (10-second delay) is the
+-- personal mapping and therefore wins over the base file's conflicting
+-- ALT+Print active-window mapping. Active-window capture remains on ALT+F6.
+rebind("", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --now"), "screenshot now")
+rebind("SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --area"), "screenshot area")
+rebind("CTRL", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in5"), "screenshot in 5s")
+rebind("ALT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in10"), "screenshot in 10s")
+rebind("SUPER", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --area"), "screenshot area")
+rebind("SUPER SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --now"), "screenshot now")
+rebind("SUPER CTRL", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in5"), "screenshot in 5s")
+rebind("SUPER CTRL SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in10"), "screenshot in 10s")

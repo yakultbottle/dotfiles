@@ -28,8 +28,13 @@ setopt HIST_IGNORE_DUPS
 # Prompt
 # ==============================================================================
 # %F{...} sets the foreground color, %f resets it.
-# %n is username (\u), %1~ is current directory (\W)
-PROMPT='%F{114}%n%f:%F{209}%1~%f$ '
+# On SSH, include the short hostname so otherwise-identical machines remain
+# easy to distinguish without making the local prompt any busier.
+if [[ -n ${SSH_CONNECTION:-} ]]; then
+    PROMPT='%F{114}%n%f@%F{111}%m%f:%F{209}%1~%f$ '
+else
+    PROMPT='%F{114}%n%f:%F{209}%1~%f$ '
+fi
 
 # ==============================================================================
 # Editor
@@ -80,7 +85,7 @@ fi
 
 # source /home/yakultbottle/Xilinx/Vivado/2023.2/settings64.sh
 . "$HOME/.cargo/env"
-. "$HOME/.local/bin/env"
+# . "$HOME/.local/bin/env"
 
 # ==============================================================================
 # Zoxide
