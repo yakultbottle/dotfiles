@@ -27,9 +27,10 @@ hl.config({
     kb_layout = "us",
     kb_variant = "",
     kb_model = "",
-    -- Keep the laptop CapsLock preference and the desktop keyboard's physical
-    -- Alt/Super correction together.
-    kb_options = "ctrl:nocaps,altwin:swap_alt_win",
+    -- CapsLock still acts as Control, but retains the Caps_Lock keysym so
+    -- compositor binds can distinguish it from physical Control_L/Control_R keys.
+    -- Keep the desktop keyboard's physical Alt/Super correction as well.
+    kb_options = "caps:ctrl_modifier,altwin:swap_alt_win",
     kb_rules = "",
     repeat_rate = 50,
     repeat_delay = 300,

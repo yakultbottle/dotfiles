@@ -206,6 +206,13 @@ rebind("SUPER", "S", exec_cmd("systemctl suspend"), "suspend", { locked = true }
 rebind("ALT", "Tab", dispatch("workspace", "previous"), "previous workspace")
 rebind("SUPER", "Tab", dispatch("workspace", "m+1"), "next workspace")
 rebind("SUPER SHIFT", "Tab", dispatch("workspace", "m-1"), "previous workspace")
+-- Use physical Ctrl keysyms rather than the generic Control modifier. CapsLock
+-- supplies that modifier too, but retains its own keysym via caps:ctrl_modifier,
+-- so CapsLock+Left/Right remains application-level Ctrl+Left/Right.
+hl.bind("Control_L + Left", dispatch("workspace", "m-1"), { description = "previous workspace" })
+hl.bind("Control_L + Right", dispatch("workspace", "m+1"), { description = "next workspace" })
+hl.bind("Control_R + Left", dispatch("workspace", "m-1"), { description = "previous workspace" })
+hl.bind("Control_R + Right", dispatch("workspace", "m+1"), { description = "next workspace" })
 unbind("SUPER CTRL", "Tab")
 bind("SUPER CTRL", "Tab", hl.dsp.group.next(), { description = "change active window in group" })
 
@@ -234,3 +241,91 @@ rebind("SUPER", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --ar
 rebind("SUPER SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --now"), "screenshot now")
 rebind("SUPER CTRL", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in5"), "screenshot in 5s")
 rebind("SUPER CTRL SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenShot.sh --in10"), "screenshot in 10s")
+
+-- =============================================================================
+-- AUTOMATIC GAME INPUT MODE
+-- =============================================================================
+-- Windows tagged "games" by lua/window_rules.lua automatically enter a nearly
+-- empty submap while focused. This keeps desktop shortcuts out of games without
+-- leaving them disabled after Alt+Tab, a crash, or closing the game.
+local game_input_submap = "Game KB"
+
+local function window_has_tag(window, wanted)
+  if not window then
+    return false
+  end
+
+  local tags = window.tags
+  local function matches(tag)
+    -- Hyprland appends "*" when exposing a dynamic window-rule tag (for
+    -- example, "games*"). The rule selector itself remains simply "games".
+    return type(tag) == "string" and tag:gsub("%*$", "") == wanted
+  end
+
+  if type(tags) == "table" then
+    for key, value in pairs(tags) do
+      if matches(value) or (matches(key) and value ~= false) then
+        return true
+      end
+    end
+    return false
+  end
+
+  if type(tags) == "string" then
+    for tag in tags:gmatch("[^,%s]+") do
+      if matches(tag) then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
+local function reconcile_game_input_mode()
+  local active_window = hl.get_active_window()
+  local is_game = window_has_tag(active_window, "games")
+  local current_submap = hl.get_current_submap()
+  local in_game_submap = current_submap == game_input_submap
+  local in_default_submap = current_submap == nil or current_submap == "" or current_submap == "reset"
+
+  if is_game then
+    if not in_game_submap and in_default_submap then
+      hl.dispatch(hl.dsp.submap(game_input_submap))
+    end
+    return
+  end
+
+  -- Never reset another manually selected submap. "Game KB" is exclusively
+  -- managed here, so it is safe to clean up even after a config reload.
+  if in_game_submap then
+    hl.dispatch(hl.dsp.submap("reset"))
+  end
+end
+
+hl.define_submap(game_input_submap, function()
+  -- Keep the laptop's normal Alt+Tab behavior: return to the previously focused
+  -- workspace. dont_inhibit keeps it available if a game grabs shortcuts.
+  bind(
+    "ALT",
+    "Tab",
+    dispatch("workspace", "previous"),
+    { description = "leave game for previous workspace", dont_inhibit = true }
+  )
+
+  -- Deliberate escape hatch if game detection or focus tracking ever misbehaves.
+  bind("SUPER ALT", "P", function()
+    hl.dispatch(hl.dsp.submap("reset"))
+  end, { description = "exit automatic game input mode", dont_inhibit = true })
+end)
+
+if hl and hl.on then
+  hl.on("window.active", reconcile_game_input_mode)
+  hl.on("window.open", reconcile_game_input_mode)
+  hl.on("window.update_rules", reconcile_game_input_mode)
+  hl.on("config.reloaded", reconcile_game_input_mode)
+end
+
+-- Reconcile immediately as well, since reloading the config while a game is
+-- already focused may not produce a new window.active event.
+reconcile_game_input_mode()

@@ -261,3 +261,19 @@ rule("pip", { title = "^[Pp]icture-in-[Pp]icture$" }, {
 -- Named app workspaces used by the personal startup and keybinds.
 rule("calendar", { class = "^(org.gnome.Calendar)$" }, { float = false, workspace = "name:calendar silent" })
 rule("social", { class = "^(social-msgs)$" }, { float = false, workspace = "name:social silent" })
+
+-- Games identified by Steam/Proton/Gamescope are tagged in lua/window_rules.lua.
+-- Also tag clients that declare game content themselves, which covers some
+-- native Wayland games and launchers outside Steam.
+-- The vendor Steam rule is over-escaped and does not match steam_app_<id>, so
+-- keep a correctly escaped user rule here until that generated rule is fixed.
+rule("tag-steam-game", { class = "^(steam_app_[0-9]+)$" }, { tag = "+games" })
+rule("tag-game-content", { content = "game" }, { tag = "+games" })
+
+-- Placement is intentionally not silent: launching a game takes you to its
+-- dedicated workspace. This is a static open-time rule, so refocusing a game
+-- does not repeatedly move or re-fullscreen it.
+rule("game-workspace-fullscreen", { tag = "games" }, {
+  workspace = "name:game",
+  fullscreen = true,
+})
