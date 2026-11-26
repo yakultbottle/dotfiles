@@ -32,8 +32,9 @@ NOTIFY_LOG="$WORK/notify.log"
 QUEUE="$WORK/queue.txt"
 export ROWS_FILE ROFI_LOG NOTIFY_LOG QUEUE
 
-mkdir -p "$THEMES" "$CFG/hypr/rofi" "$CFG/hypr/scripts" "$BIN"
+mkdir -p "$THEMES" "$CFG/hypr/rofi" "$CFG/hypr/scripts" "$CFG/kitty" "$BIN"
 : >"$CFG/hypr/rofi/config-kitty-theme.rasi"
+: >"$CFG/kitty/terminal-colors.conf"
 
 # 00/01 are the wallpaper and default entries the menu hides behind its own
 # labels; Alpha and Beta are ordinary themes.
@@ -42,7 +43,8 @@ for t in 00-Default 01-Wallust Alpha Beta; do
 done
 
 # Beta is the theme loaded now.
-printf 'include ~/.config/hypr/UserConfigs/kitty-themes/Beta.conf\n' >"$KITTY_CONF"
+printf 'include %s\ninclude %s\n' \
+  "$THEMES/Beta.conf" "$CFG/kitty/terminal-colors.conf" >"$KITTY_CONF"
 
 # Fake rofi. Every call overwrites the recorded rows (the loop reopens the same
 # list, so the last call is the one to judge). QUEUE holds one entry per call:
@@ -117,5 +119,10 @@ it "a preview then an apply land on the chosen theme"
 run_menu '0:2' '10:Alpha'
 assert_contains "$KITTY_CONF" 'kitty-themes/Alpha.conf' "the applied theme won"
 assert_not_contains "$KITTY_CONF" 'Beta.conf' "the previewed theme was replaced"
+
+# --- the readability palette always stays after the selected theme ----------
+it "the semantic palette remains the final color include"
+run_menu '10:Alpha'
+assert_order "$KITTY_CONF" 'kitty-themes/Alpha.conf' 'terminal-colors.conf'
 
 summary "test-kitty-theme-menu"

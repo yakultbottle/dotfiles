@@ -15,14 +15,35 @@ plug "Aloxaf/fzf-tab"
 plug "zsh-users/zsh-autosuggestions"
 plug "zsh-users/zsh-syntax-highlighting"
 
-# Keep command validation readable when Wallust generates a low-contrast ANSI
-# palette. True-colour values avoid inheriting wallpaper-dependent red, green,
-# and yellow entries from the terminal theme.
+# Keep interactive input readable and semantically colored even when Wallust
+# generates a desaturated ANSI palette.  True-color values also make this
+# consistent over SSH and in terminals other than Kitty.
 typeset -A ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES[default]='fg=#CDD6F4'
 ZSH_HIGHLIGHT_STYLES[arg0]='fg=#A6E3A1'
 ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#F38BA8,bold'
 ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=#89B4FA,bold'
 ZSH_HIGHLIGHT_STYLES[precommand]='fg=#A6E3A1,underline'
+ZSH_HIGHLIGHT_STYLES[commandseparator]='fg=#89B4FA,bold'
+ZSH_HIGHLIGHT_STYLES[redirection]='fg=#F9E2AF'
+ZSH_HIGHLIGHT_STYLES[assign]='fg=#FAB387'
+ZSH_HIGHLIGHT_STYLES[path]='fg=#94E2D5,underline'
+ZSH_HIGHLIGHT_STYLES[path_prefix]='fg=#94E2D5,underline'
+ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=#89DCEB'
+ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=#89DCEB'
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#F9E2AF'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#F9E2AF'
+ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument]='fg=#F9E2AF'
+ZSH_HIGHLIGHT_STYLES[back-quoted-argument-delimiter]='fg=#CBA6F7'
+ZSH_HIGHLIGHT_STYLES[command-substitution-delimiter]='fg=#CBA6F7'
+ZSH_HIGHLIGHT_STYLES[process-substitution-delimiter]='fg=#CBA6F7'
+ZSH_HIGHLIGHT_STYLES[globbing]='fg=#CBA6F7'
+ZSH_HIGHLIGHT_STYLES[history-expansion]='fg=#CBA6F7'
+ZSH_HIGHLIGHT_STYLES[comment]='fg=#7F849C,italic'
+
+# Suggestions should be quieter than entered text, but still legible on a dark
+# or transparent background.
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#7F849C'
 
 # ==============================================================================
 # History

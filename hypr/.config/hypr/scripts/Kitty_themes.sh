@@ -11,6 +11,7 @@
 kitty_themes_DiR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty-themes" # Kitty Themes Directory
 user_kitty_config="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty.conf"
 kitty_config="$user_kitty_config"
+semantic_palette="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/terminal-colors.conf"
 iDIR="${XDG_CONFIG_HOME:-$HOME/.config}/swaync/images" # For notifications
 rofi_theme_for_this_script="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config-kitty-theme.rasi"
 wallust_refresh_script="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/WallustSwww.sh"
@@ -97,11 +98,20 @@ apply_kitty_theme_to_config() {
   local include_target
   include_target="include ${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty-themes/$(basename "$theme_file_path_to_apply")"
 
-  sed -i -E '/^[[:space:]]*include[[:space:]]+.*kitty-themes\/.*\.conf[[:space:]]*$/d' "$temp_kitty_config_file"
+  # Re-add both includes in a known order.  A selected theme supplies the
+  # background first; the semantic palette must be last so ANSI colors cannot
+  # be replaced by a grey wallpaper palette.
+  sed -i -E \
+    -e '/^[[:space:]]*include[[:space:]]+.*kitty-themes\/.*\.conf[[:space:]]*$/d' \
+    -e '/^[[:space:]]*include[[:space:]]+.*terminal-colors\.conf[[:space:]]*$/d' \
+    "$temp_kitty_config_file"
   if [ -s "$temp_kitty_config_file" ] && [ "$(tail -c1 "$temp_kitty_config_file")" != "" ]; then
     echo >>"$temp_kitty_config_file"
   fi
   echo "$include_target" >>"$temp_kitty_config_file"
+  if [ -r "$semantic_palette" ]; then
+    echo "include $semantic_palette" >>"$temp_kitty_config_file"
+  fi
 
   cp "$temp_kitty_config_file" "$kitty_config"
   rm "$temp_kitty_config_file"
@@ -121,6 +131,9 @@ apply_kitty_theme_to_config() {
     if [ "$apply_mode" = "apply" ] && [ "$is_wallpaper_mode" -eq 0 ] && command -v kitty >/dev/null 2>&1; then
       (
         kitty @ set-colors --all --configured "$theme_file_path_to_apply" >/dev/null 2>&1 || true
+        if [ -r "$semantic_palette" ]; then
+          kitty @ set-colors --all --configured "$semantic_palette" >/dev/null 2>&1 || true
+        fi
       ) &
     fi
     for pid_kitty in $(pidof kitty); do
