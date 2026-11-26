@@ -6,8 +6,8 @@
 /* IMPORTANT, be mindful with , or ". else waybar will not start */
 
 {
-// CIRCLES and ICONS style with window rewrite 
-"hyprland/workspaces#rw_circle": {
+// WORKSPACE NAMES and ICONS style with window rewrite
+"hyprland/workspaces#rw_name": {
 	"disable-scroll": true,
 	"all-outputs": true,
 	"warp-on-scroll": false,
@@ -19,13 +19,7 @@
 	"persistent-workspaces": {
 		"*": 5
 	  },
-	"format": "{icon} {windows}",
-	"format-icons": {
-		"social": "",
-		"calendar": "",
-		"active": "",
-		"default": "",
-	},
+	"format": "{name} {windows}",
 	"format-window-separator": " ",
 	"window-rewrite-default": " ",
 	"window-rewrite": {		

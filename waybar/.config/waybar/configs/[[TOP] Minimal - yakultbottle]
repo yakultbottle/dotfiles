@@ -25,7 +25,7 @@
 "modules-left": [
 	"custom/menu",
 	"custom/separator#blank_2",
-	"hyprland/workspaces#rw_circle",
+	"hyprland/workspaces#rw_name",
 	"tray",
 	"pulseaudio",
 	"pulseaudio#microphone",
