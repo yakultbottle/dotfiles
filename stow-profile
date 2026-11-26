@@ -5,11 +5,12 @@ set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_dir=${HOME:?HOME is not set}
 
-common_packages=(
+packages=(
   ags
   bash
   cava
   git
+  hypr
   kitty
   lazygit
   mpv
@@ -25,79 +26,33 @@ common_packages=(
 
 usage() {
   cat <<'EOF'
-Usage: ./stow-profile [--check|--apply|--unstow] laptop|desktop
+Usage: ./stow-profile [--check|--apply|--unstow]
 
-  --check    Dry-run the selected profile (default).
-  --apply    Stow all shared packages and the selected Hyprland profile.
-  --unstow   Unstow all shared packages and the selected Hyprland profile.
-
-Hyprland profiles:
-  laptop     hypr
-  desktop    hypr-desktop
+  --check    Preview the branch's complete dotfile setup (default).
+  --apply    Stow the branch's complete dotfile setup.
+  --unstow   Unstow the branch's complete dotfile setup.
 EOF
 }
 
-action=--check
-if [[ ${1:-} == --* ]]; then
-  action=$1
-  shift
+action=${1:---check}
+if (( $# > 1 )); then
+  usage
+  exit 2
 fi
-
-profile=${1:-}
-case "$profile" in
-  laptop)
-    hypr_package=hypr
-    other_hypr_package=hypr-desktop
-    ;;
-  desktop)
-    hypr_package=hypr-desktop
-    other_hypr_package=hypr
-    ;;
-  *) usage; exit 2 ;;
-esac
 
 cd "$repo_dir"
 
-active_hypr_target=""
-if [[ -L $target_dir/.config/hypr ]]; then
-  active_hypr_target=$(readlink -f "$target_dir/.config/hypr")
-fi
-other_hypr_target="$repo_dir/$other_hypr_package/.config/hypr"
-
 case "$action" in
   --check)
-    if [[ $active_hypr_target == "$other_hypr_target" ]]; then
-      # Validate the requested complete package set against an empty target.
-      # A normal home-target dry run would only report that the other profile
-      # currently owns ~/.config/hypr, which --apply handles explicitly.
-      check_dir=$(mktemp -d)
-      trap 'rmdir "$check_dir"' EXIT
-      stow --no --verbose=2 --target="$check_dir" "${common_packages[@]}" "$hypr_package"
-      printf 'Profile switch check passed: %s -> %s\n' "$other_hypr_package" "$hypr_package"
-    else
-      stow --no --verbose=2 --target="$target_dir" "${common_packages[@]}" "$hypr_package"
-    fi
+    stow --no --verbose=2 --target="$target_dir" "${packages[@]}"
     ;;
   --apply)
-    if [[ $active_hypr_target == "$other_hypr_target" ]]; then
-      # Check package integrity before removing the currently working profile.
-      check_dir=$(mktemp -d)
-      trap 'rmdir "$check_dir"' EXIT
-      stow --no --target="$check_dir" "${common_packages[@]}" "$hypr_package"
-      stow --delete --target="$target_dir" "$other_hypr_package"
-      if ! stow --stow --target="$target_dir" "${common_packages[@]}" "$hypr_package"; then
-        stow --stow --target="$target_dir" "$other_hypr_package"
-        exit 1
-      fi
-    else
-      # Existing directory links already expose package content changes. Plain
-      # --stow avoids a needless unlink/relink cycle that can make live file
-      # watchers (notably Waybar) exit during a no-op reapply.
-      stow --stow --target="$target_dir" "${common_packages[@]}" "$hypr_package"
-    fi
+    # Existing directory links already expose package content changes. Plain
+    # --stow avoids a needless unlink/relink cycle during a no-op reapply.
+    stow --stow --target="$target_dir" "${packages[@]}"
     ;;
   --unstow)
-    stow --delete --target="$target_dir" "${common_packages[@]}" "$hypr_package"
+    stow --delete --target="$target_dir" "${packages[@]}"
     ;;
   *) usage; exit 2 ;;
 esac

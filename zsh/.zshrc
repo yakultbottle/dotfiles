@@ -15,6 +15,15 @@ plug "Aloxaf/fzf-tab"
 plug "zsh-users/zsh-autosuggestions"
 plug "zsh-users/zsh-syntax-highlighting"
 
+# Keep command validation readable when Wallust generates a low-contrast ANSI
+# palette. True-colour values avoid inheriting wallpaper-dependent red, green,
+# and yellow entries from the terminal theme.
+typeset -A ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES[arg0]='fg=#A6E3A1'
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#F38BA8,bold'
+ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=#89B4FA,bold'
+ZSH_HIGHLIGHT_STYLES[precommand]='fg=#A6E3A1,underline'
+
 # ==============================================================================
 # History
 # ==============================================================================
