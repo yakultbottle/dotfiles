@@ -169,7 +169,6 @@ rebind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), "help /
 rebind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/Refresh.sh"), "refresh Waybar and menus")
 rebind("SUPER ALT", "E", exec_cmd("$HOME/.config/hypr/scripts/RofiEmoji.sh"), "emoji menu")
 rebind("SUPER ALT", "O", exec_cmd("$HOME/.config/hypr/scripts/ChangeBlur.sh"), "toggle blur")
-rebind("SUPER SHIFT", "G", exec_cmd("$HOME/.config/hypr/scripts/GameMode.sh"), "toggle game mode")
 rebind("SUPER ALT", "V", exec_cmd("$HOME/.config/hypr/scripts/ClipManager.sh"), "clipboard manager")
 rebind("SUPER CTRL", "R", exec_cmd("$HOME/.config/hypr/scripts/RofiThemeSelector.sh"), "Rofi theme selector")
 rebind("SUPER CTRL SHIFT", "R", exec_cmd("pkill rofi || true && $HOME/.config/hypr/scripts/RofiThemeSelector-modified.sh"), "modified Rofi theme selector")
@@ -251,6 +250,8 @@ rebind("SUPER CTRL SHIFT", "Print", exec_cmd("$HOME/.config/hypr/scripts/ScreenS
 -- empty submap while focused. This keeps desktop shortcuts out of games without
 -- leaving them disabled after Alt+Tab, a crash, or closing the game.
 local game_input_submap = "Game KB"
+local manual_game_input_window = nil
+local manual_game_input_enabled = nil
 
 local function window_has_tag(window, wanted)
   if not window then
@@ -284,16 +285,93 @@ local function window_has_tag(window, wanted)
   return false
 end
 
+local function return_to_game()
+  local workspace = hl.get_workspace and hl.get_workspace("game") or nil
+  local windows = workspace and hl.get_windows and hl.get_windows({ workspace = workspace }) or {}
+
+  for _, window in ipairs(windows) do
+    if window.mapped and window_has_tag(window, "games") then
+      hl.dispatch(hl.dsp.focus({ workspace = workspace }))
+      return
+    end
+  end
+
+  if hl.notification and hl.notification.create then
+    hl.notification.create({ text = "No game running", timeout = 2000 })
+  else
+    print("[INFO] No game running")
+  end
+end
+
+-- Replace the vendor window-group toggle. This binding only focuses an
+-- existing game workspace after confirming that it still contains a tagged
+-- game, so it cannot create an empty workspace after a game exits.
+rebind("SUPER", "G", return_to_game, "return to game")
+
+local function notify_game_input_mode(enabled, source)
+  local state = enabled and "ON" or "OFF"
+  local detail = enabled and "Desktop shortcuts disabled" or "Desktop shortcuts restored"
+  if source == "manual" then
+    detail = detail .. " (manual)"
+  end
+
+  if hl.notification and hl.notification.create then
+    hl.notification.create({
+      text = string.format("Game input mode %s\n%s", state, detail),
+      timeout = 2000,
+    })
+  else
+    print(string.format("[INFO] Game input mode %s: %s", state, detail))
+  end
+end
+
+local function set_game_input_mode(enabled, source)
+  local current_submap = hl.get_current_submap()
+  local in_game_submap = current_submap == game_input_submap
+
+  if enabled == in_game_submap then
+    return
+  end
+
+  hl.dispatch(hl.dsp.submap(enabled and game_input_submap or "reset"))
+  notify_game_input_mode(enabled, source)
+end
+
+local function active_window_address()
+  local active_window = hl.get_active_window()
+  return active_window and active_window.address or "<no-window>"
+end
+
+local function toggle_game_input_mode_manually()
+  local enabled = hl.get_current_submap() ~= game_input_submap
+  manual_game_input_window = active_window_address()
+  manual_game_input_enabled = enabled
+  set_game_input_mode(enabled, "manual")
+end
+
+rebind("SUPER SHIFT", "G", toggle_game_input_mode_manually, "toggle game input mode manually")
+
 local function reconcile_game_input_mode()
   local active_window = hl.get_active_window()
+  local active_address = active_window and active_window.address or "<no-window>"
+  if manual_game_input_window ~= nil and manual_game_input_window ~= active_address then
+    manual_game_input_window = nil
+    manual_game_input_enabled = nil
+  end
+
   local is_game = window_has_tag(active_window, "games")
+  local should_enable = is_game
+  if manual_game_input_window == active_address and manual_game_input_enabled ~= nil then
+    should_enable = manual_game_input_enabled
+  end
+
   local current_submap = hl.get_current_submap()
   local in_game_submap = current_submap == game_input_submap
   local in_default_submap = current_submap == nil or current_submap == "" or current_submap == "reset"
 
-  if is_game then
+  if should_enable then
     if not in_game_submap and in_default_submap then
-      hl.dispatch(hl.dsp.submap(game_input_submap))
+      set_game_input_mode(true, "automatic")
     end
     return
   end
@@ -301,7 +379,7 @@ local function reconcile_game_input_mode()
   -- Never reset another manually selected submap. "Game KB" is exclusively
   -- managed here, so it is safe to clean up even after a config reload.
   if in_game_submap then
-    hl.dispatch(hl.dsp.submap("reset"))
+    set_game_input_mode(false, "automatic")
   end
 end
 
@@ -315,10 +393,20 @@ hl.define_submap(game_input_submap, function()
     { description = "leave game for previous workspace", dont_inhibit = true }
   )
 
+  bind(
+    "SUPER SHIFT",
+    "G",
+    toggle_game_input_mode_manually,
+    { description = "toggle game input mode manually", dont_inhibit = true }
+  )
+
   -- Deliberate escape hatch if game detection or focus tracking ever misbehaves.
-  bind("SUPER ALT", "P", function()
-    hl.dispatch(hl.dsp.submap("reset"))
-  end, { description = "exit automatic game input mode", dont_inhibit = true })
+  bind(
+    "SUPER ALT",
+    "P",
+    toggle_game_input_mode_manually,
+    { description = "exit automatic game input mode", dont_inhibit = true }
+  )
 end)
 
 if hl and hl.on then

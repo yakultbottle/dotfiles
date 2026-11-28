@@ -269,6 +269,9 @@ rule("social", { class = "^(social-msgs)$" }, { float = false, workspace = "name
 -- The vendor Steam rule is over-escaped and does not match steam_app_<id>, so
 -- keep a correctly escaped user rule here until that generated rule is fixed.
 rule("tag-steam-game", { class = "^(steam_app_[0-9]+)$" }, { tag = "+games" })
+rule("tag-team-fortress-2", { class = "^(tf_linux64)$" }, { tag = "+games" })
+rule("tag-osu-lazer", { class = "^(osu!)$" }, { tag = "+games" })
+rule("tag-waywall", { class = "^(waywall)$" }, { tag = "+games" })
 rule("tag-game-content", { content = "game" }, { tag = "+games" })
 
 -- Placement is intentionally not silent: launching a game takes you to its
