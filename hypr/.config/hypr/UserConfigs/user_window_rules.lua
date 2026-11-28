@@ -260,6 +260,7 @@ rule("pip", { title = "^[Pp]icture-in-[Pp]icture$" }, {
 
 -- Named app workspaces used by the personal startup and keybinds.
 rule("calendar", { class = "^(org.gnome.Calendar)$" }, { float = false, workspace = "name:calendar silent" })
+rule("discord", { class = "^([Dd]iscord|[Dd]iscord-canary|[Ww]ebcord|[Vv]esktop|com.discordapp.Discord|dev.vencord.Vesktop)$" }, { float = false, workspace = "name:discord silent" })
 rule("social", { class = "^(social-msgs)$" }, { float = false, workspace = "name:social silent" })
 
 -- Games identified by Steam/Proton/Gamescope are tagged in lua/window_rules.lua.

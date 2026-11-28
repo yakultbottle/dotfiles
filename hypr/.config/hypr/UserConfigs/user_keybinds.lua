@@ -159,8 +159,10 @@ rebind("CTRL ALT", "T", exec_cmd("$term"), "open terminal")
 rebind("SUPER", "E", exec_cmd("$files"), "file manager")
 
 rebind("SUPER", "C", dispatch("workspace", "name:calendar"), "calendar workspace")
+rebind("SUPER", "D", dispatch("workspace", "name:discord"), "Discord workspace")
 rebind("SUPER", "M", dispatch("workspace", "name:social"), "social workspace")
 rebind("SUPER SHIFT", "C", dispatch("movetoworkspace", "name:calendar"), "move window to calendar workspace")
+rebind("SUPER SHIFT", "D", dispatch("movetoworkspace", "name:discord"), "move window to Discord workspace")
 rebind("SUPER SHIFT", "M", dispatch("movetoworkspace", "name:social"), "move window to social workspace")
 
 rebind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), "help / cheat sheet")
