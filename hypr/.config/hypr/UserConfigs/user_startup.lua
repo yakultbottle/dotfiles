@@ -92,7 +92,8 @@ local startup_commands = {
   -- Personal laptop session apps. The command guards preserve the preference
   -- without making startup fail on a machine where an app is not installed.
   "command -v ags >/dev/null 2>&1 && ags",
-  "command -v blueman-applet >/dev/null 2>&1 && blueman-applet",
+  "$HOME/.config/hypr/UserScripts/StartBlueman.sh",
+  "command -v discord >/dev/null 2>&1 && discord",
   "command -v gnome-calendar >/dev/null 2>&1 && gnome-calendar",
   "command -v firefox >/dev/null 2>&1 && firefox -P Social --name social-msgs --no-remote https://web.telegram.org https://web.whatsapp.com",
 
