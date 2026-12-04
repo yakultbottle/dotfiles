@@ -9,7 +9,7 @@
 #   The only component allowed to change display and Waybar state.
 #
 #     DisplayProfile.sh auto                  resolve and apply
-#     DisplayProfile.sh reapply               put back the running layout
+#     DisplayProfile.sh reapply [-- <layout>] put back the running layout
 #     DisplayProfile.sh -- <layout>           apply a named layout
 #     DisplayProfile.sh capture -- <name>     save the live state
 #     DisplayProfile.sh set-default -- <name> make a layout this set's default
@@ -391,7 +391,7 @@ dp_monitors_lua_render() {
 # reload would re-run lua/monitors.lua, emit configreloaded, and re-enter this
 # script through MonitorWatcher.
 dp_monitors_lua_write() {
-  local layout=$1 fp=$2 name=$3
+  local layout=$1 fp=$2 name=$3 rendered
   [[ $DRY_RUN -eq 1 ]] && { say_plan "write $DP_MONITORS_LUA for $fp ($name)"; return 0; }
   [[ -n $fp ]] || return 0
   if ! dp_monitors_lua_owned; then
@@ -399,10 +399,26 @@ dp_monitors_lua_write() {
     return 0
   fi
   mkdir -p -- "$(dirname -- "$DP_MONITORS_LUA")" 2>/dev/null || true
-  if dp_monitors_lua_render "$layout" "$fp" "$name" | dp_write_file "$DP_MONITORS_LUA"; then
+  rendered="$(mktemp -- "$STATE_DIR/monitors.lua.rendered.XXXXXX")" || return 1
+  if ! dp_monitors_lua_render "$layout" "$fp" "$name" >"$rendered"; then
+    rm -f -- "$rendered"
+    log "WARN: could not render $DP_MONITORS_LUA"
+    return 1
+  fi
+  # Hyprland reloads when this watched file is replaced, even if its bytes did
+  # not change. Avoiding that replacement is both cheaper and a final guard
+  # against an apply -> reload -> apply feedback loop.
+  if [[ -f $DP_MONITORS_LUA ]] && cmp -s -- "$rendered" "$DP_MONITORS_LUA"; then
+    rm -f -- "$rendered"
+    log "$DP_MONITORS_LUA is already current; not rewriting it"
+    return 0
+  fi
+  if dp_write_file "$DP_MONITORS_LUA" <"$rendered"; then
+    rm -f -- "$rendered"
     log "wrote the resolved layout to $DP_MONITORS_LUA"
     return 0
   fi
+  rm -f -- "$rendered"
   log "WARN: could not write $DP_MONITORS_LUA; the layout is applied but not persisted"
   return 1
 }
@@ -743,7 +759,7 @@ dp_cleanup_legacy() {
 
 # --- Verbs -----------------------------------------------------------------
 dp_apply_named() {
-  local name=$1 norm fp layout tmp
+  local name=$1 persist=${2-persist} norm fp layout tmp
   ds_name_valid "$name" || die "not a usable layout name: $name"
   norm="$(dp_monitors)" || return 1
   [[ "$(ds_count "$norm")" -gt 0 ]] || { log "no monitors connected; nothing to do"; return 0; }
@@ -763,9 +779,11 @@ dp_apply_named() {
   printf '%s\n' "$fp" >"$STATE_DIR/active-layout.fingerprint"
   rm -f -- "$tmp"
   log "applying layout $name"
-  # An explicit apply is what the user asked for, so it is the one path allowed
-  # to write UserConfigs/monitors.lua.
-  if dp_apply_layout "$layout" "$fp" "$name" persist; then
+  # An explicit apply is what the user asked for, so it normally persists.
+  # MonitorWatcher passes no-persist when it is recovering the already-running
+  # named layout after a config reload; writing monitors.lua there would trigger
+  # another reload and turn recovery into a feedback loop.
+  if dp_apply_layout "$layout" "$fp" "$name" "$persist"; then
     dp_state_write "$fp" "$name"
     log "layout $name is active"
     return 0
@@ -829,7 +847,7 @@ dp_auto() {
 # Falls back to `auto` when the recorded layout is not for this monitor set, is
 # missing, or is no longer usable, so this can never leave the displays alone.
 dp_reapply() {
-  local norm fp recorded layout
+  local requested_name=${1-} norm fp recorded layout state_name
   norm="$(dp_monitors)" || return 1
   if [[ "$(ds_count "$norm")" -eq 0 ]]; then
     log "no monitors connected; nothing to re-apply"
@@ -843,13 +861,20 @@ dp_reapply() {
     log "re-applying the recorded layout for this monitor set"
     # A replay, not a new choice: whatever this layout is, it was already
     # persisted (or deliberately not) when it was applied.
-    if dp_apply_layout "$layout" "$fp" "(auto)" no-persist; then
-      dp_state_write "$fp" "(auto)"
+    state_name=$requested_name
+    [[ -n $state_name ]] || state_name="$(sed -n '2p' -- "$STATE_FILE" 2>/dev/null || true)"
+    [[ -n $state_name ]] || state_name="(auto)"
+    if dp_apply_layout "$layout" "$fp" "$state_name" no-persist; then
+      dp_state_write "$fp" "$state_name"
       return 0
     fi
     log "WARN: replaying the recorded layout failed; resolving afresh"
   fi
-  dp_auto
+  if [[ -n $requested_name && $requested_name != "(auto)" ]]; then
+    dp_apply_named "$requested_name" no-persist
+  else
+    dp_auto
+  fi
 }
 
 dp_capture() {
@@ -942,7 +967,14 @@ main() {
   case "${1-}" in
     "" | --dry-run)                      verb=auto ;;
     --)                                  shift; verb=layout; name=${1-} ;;
-    auto | reapply | list | monitors-json | waybar-config | config-newer) verb=$1 ;;
+    auto | list | monitors-json | waybar-config | config-newer) verb=$1 ;;
+    reapply)
+      verb=$1; shift
+      if [[ ${1-} == "--" ]]; then
+        shift
+        name=${1-}
+      fi
+      ;;
     capture | set-default | delete | label)
       verb=$1; shift
       [[ ${1-} == "--" ]] && shift
@@ -961,7 +993,7 @@ main() {
 
   case $verb in
     auto)          dp_auto ;;
-    reapply)       dp_reapply ;;
+    reapply)       dp_reapply "$name" ;;
     layout)        [[ -n $name ]] || die "no layout name given"; dp_apply_named "$name" ;;
     capture)       [[ -n $name ]] || die "capture needs a name"; dp_capture "$name" ;;
     set-default | delete | label)

@@ -339,7 +339,14 @@ it "configreloaded re-applies the layout that is running, not the set default"
 printf 'FP\nWork\n' >"$SANDBOX/kooldots-display-profiles/current"
 st=$(run_watcher events-configreloaded.txt)
 assert_status 0 "$st" "watcher exit"
-assert_contains "$PROFILE_LOG" "-- Work" && pass_msg
+assert_contains "$PROFILE_LOG" "reapply -- Work" && pass_msg
+
+it "configreloaded replays a named layout without a persistent named apply"
+if grep -q '^-- Work$' "$PROFILE_LOG"; then
+  fail "a persistent named apply would rewrite monitors.lua and trigger another reload"
+else
+  pass_msg
+fi
 
 it "configreloaded with no recorded layout falls back to auto"
 rm -f "$SANDBOX/kooldots-display-profiles/current"
@@ -413,7 +420,7 @@ printf 'FP\nWork\n' >"$SANDBOX/kooldots-display-profiles/current"
 st=$(run_watcher events-configreloaded.txt "FAKE_CONFIG_NEWER=1")
 assert_status 0 "$st" "watcher exit"
 assert_contains "$PROFILE_LOG" "config-newer" "the controller was asked first"
-[[ "$(grep -c '^-- Work$' "$PROFILE_LOG" || true)" == "0" ]] \
+[[ "$(grep -c '^reapply -- Work$' "$PROFILE_LOG" || true)" == "0" ]] \
   || fail "the recorded layout was applied over the edit: $(tr '\n' '|' <"$PROFILE_LOG")"
 # The startup reconciliation is the only auto allowed: a second one would be
 # the configreloaded path falling back to the set default over the edit.

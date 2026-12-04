@@ -290,7 +290,10 @@ apply_current() {
   fi
   if [[ -n $name && $name != "(auto)" ]]; then
     log "config reloaded; re-applying $name"
-    if "$MW_PROFILE_SCRIPT" -- "$name" 9>&-; then return 0; fi
+    # This is recovery, not a new user choice. A normal named apply persists by
+    # rewriting monitors.lua, which causes another configreloaded event and an
+    # endless apply/reload loop. Reapply keeps the name but never writes it.
+    if "$MW_PROFILE_SCRIPT" reapply -- "$name" 9>&-; then return 0; fi
     log "WARN: re-applying $name failed; falling back to auto"
   elif [[ $name == "(auto)" && -n $recorded && -f $MW_STATE_DIR/active-layout.json ]]; then
     layout_fp="$(head -n1 -- "$MW_STATE_DIR/active-layout.fingerprint" 2>/dev/null || true)"

@@ -673,6 +673,19 @@ run_dp "$F/monitors-dual.json" "$F/monitors-dual.json" reapply >/dev/null 2>&1
 assert_eq "byte-identical after reapply" \
   "$(cat "$WORK/monitors.lua.work")" "$(cat "$WORK/monitors.lua")"
 
+it "named reapply preserves the name without rewriting monitors.lua"
+run_dp "$F/monitors-dual.json" "$F/monitors-dual.json" reapply -- Work >/dev/null 2>&1
+assert_eq "byte-identical after named reapply" \
+  "$(cat "$WORK/monitors.lua.work")" "$(cat "$WORK/monitors.lua")"
+assert_eq "named reapply keeps the running layout name" 'Work' \
+  "$(sed -n '2p' "$STATE/current")"
+
+it "reapplying the same named layout does not replace monitors.lua"
+monitors_file_identity="$(stat -c '%i:%y' "$WORK/monitors.lua")"
+run_dp "$F/monitors-dual.json" "$F/monitors-dual.json" -- Work >/dev/null 2>&1
+assert_eq "identical generated config keeps the same inode and mtime" \
+  "$monitors_file_identity" "$(stat -c '%i:%y' "$WORK/monitors.lua")"
+
 it "the generated monitors.lua is valid Lua"
 # A syntax error in this file would take the whole Hyprland config down at the
 # next load, so it is worth a real parser rather than a grep. Skipped where no
