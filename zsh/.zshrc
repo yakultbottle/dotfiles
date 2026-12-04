@@ -115,7 +115,7 @@ fi
 
 # source /home/yakultbottle/Xilinx/Vivado/2023.2/settings64.sh
 . "$HOME/.cargo/env"
-# . "$HOME/.local/bin/env"
+. "$HOME/.local/bin/env"
 
 # ==============================================================================
 # Zoxide
