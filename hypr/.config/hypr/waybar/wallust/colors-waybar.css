@@ -1,24 +1,24 @@
 /* ---- 💫 https://github.com/LinuxBeginnings 💫 ---- */  
  /* wallust template - colors-waybar */
 
- @define-color foreground #7E816F;
- @define-color background #000002;
- @define-color background-alt rgba(0,0,2,0.25);
- @define-color cursor #B5B1B2;
+ @define-color foreground #78968C;
+ @define-color background #030000;
+ @define-color background-alt rgba(3,0,0,0.25);
+ @define-color cursor #A4A89E;
  
- @define-color color0 #000002;
- @define-color color1 #353236;
- @define-color color2 #5F5C5A;
- @define-color color3 #486273;
- @define-color color4 #5F6153;
- @define-color color5 #718E96;
- @define-color color6 #958D97;
- @define-color color7 #DAD5DB;
- @define-color color8 #99959A;
- @define-color color9 #474348;
- @define-color color10 #7F7B78;
- @define-color color11 #608399;
- @define-color color12 #7E816F;
- @define-color color13 #97BDC8;
- @define-color color14 #C6BCC9;
- @define-color color15 #DAD5DB; 
+ @define-color color0 #030000;
+ @define-color color1 #41403B;
+ @define-color color2 #4B514B;
+ @define-color color3 #5B564A;
+ @define-color color4 #5A7069;
+ @define-color color5 #62746B;
+ @define-color color6 #84836B;
+ @define-color color7 #CFCFBE;
+ @define-color color8 #919185;
+ @define-color color9 #57564E;
+ @define-color color10 #646D64;
+ @define-color color11 #797262;
+ @define-color color12 #78968C;
+ @define-color color13 #839B8F;
+ @define-color color14 #B0AF8E;
+ @define-color color15 #CFCFBE;
