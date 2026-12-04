@@ -96,6 +96,7 @@ local startup_commands = {
   "command -v discord >/dev/null 2>&1 && discord",
   "command -v gnome-calendar >/dev/null 2>&1 && gnome-calendar",
   "command -v firefox >/dev/null 2>&1 && firefox -P Social --name social-msgs --no-remote https://web.telegram.org https://web.whatsapp.com",
+  "$HOME/.config/hypr/UserScripts/StartXPPen.sh",
 
   -- Monitor management: one watcher per session. It reconciles the saved layout
   -- on startup and after every monitor event, and it is the only thing that

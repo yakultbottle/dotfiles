@@ -1,0 +1,27 @@
+#!/bin/sh
+
+set -eu
+
+ninjabrain_dir="$HOME/Applications/NinjaBrainBot"
+ninjabrain_jar="$ninjabrain_dir/Ninjabrain-Bot-1.5.2.jar"
+ninjabrain_log="$ninjabrain_dir/ninjabrainbot.log"
+runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+user_id=$(id -u)
+pid_file="$runtime_dir/ninjabrainbot-$user_id.pid"
+
+if [ ! -f "$ninjabrain_jar" ]; then
+    printf 'NinjaBrainBot JAR not found: %s\n' "$ninjabrain_jar" >&2
+    exit 1
+fi
+
+if [ -r "$pid_file" ]; then
+    ninjabrain_pid=$(cat "$pid_file")
+    if kill -0 "$ninjabrain_pid" 2>/dev/null; then
+        exit 0
+    fi
+fi
+
+nohup /usr/bin/java -jar "$ninjabrain_jar" \
+    >>"$ninjabrain_log" 2>&1 </dev/null &
+
+printf '%s\n' "$!" >"$pid_file"

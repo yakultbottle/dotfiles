@@ -160,6 +160,11 @@ rule("workspace-firefox", { class = "^(firefox.*)$" }, { workspace = "1" })
 rule("workspace-terminal", { class = "^(Alacritty|kitty|kitty-dropterm)$" }, { workspace = "2" })
 rule("workspace-virt-manager", { class = "^(virt-manager|.virt-manager-wrapped)$" }, { workspace = "6 silent" })
 rule("workspace-audacious", { class = "^([Aa]udacious)$" }, { workspace = "9 silent" })
+rule("workspace-xppen", { class = "^([Pp]en[Tt]ablet|xppentablet)$" }, {
+  float = true,
+  no_initial_focus = true,
+  workspace = "special:xppen silent",
+})
 
 -- Floating utilities and dialogs.
 local float_classes = {
@@ -184,6 +189,7 @@ local float_classes = {
 for _, item in ipairs(float_classes) do
   rule("float-" .. item[1], { class = item[2] }, { float = true })
 end
+rule("float-ninjabrainbot", { title = "^Ninjabrain Bot ?$" }, { float = true })
 -- This was an intentional repository change: mpv must tile. Only Clapper is
 -- floated; the newer desktop vendor rule floated both applications.
 rule("tile-mpv", { class = "^([Mm]pv)$" }, { float = false })

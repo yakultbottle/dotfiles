@@ -9,6 +9,11 @@ const userConfigOptions = {
         'scale': 0.15,
         'numOfRows': 2
     },
+    'icons': {
+        substitutions: {
+            'pentablet': 'xppentablet',
+        },
+    },
     'keybinds': {
         'sidebar': {
             'pin': "Ctrl+p",
