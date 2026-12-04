@@ -152,18 +152,41 @@ local function rebind(mods, key, action, description, options)
   bind(mods, key, action, options)
 end
 
+-- Direct workspace keys should act on the monitor that currently has focus.
+-- If the requested workspace is visible on the other monitor, Hyprland swaps
+-- the two monitors' active workspaces instead of moving focus across screens.
+local function focus_workspace_here(workspace)
+  return function()
+    hl.dispatch(hl.dsp.focus({
+      workspace = workspace,
+      on_current_monitor = true,
+    }))
+  end
+end
+
 rebind("CTRL", "SPACE", exec_cmd("pkill rofi || true && rofi -show drun -modi drun,filebrowser,run,window"), "app launcher")
 rebind("SUPER", "B", exec_cmd('xdg-open "https://"'), "open default browser")
 rebind("SUPER", "A", exec_cmd("pkill rofi || true && ags -t 'overview'"), "AGS desktop overview")
 rebind("CTRL ALT", "T", exec_cmd("$term"), "open terminal")
 rebind("SUPER", "E", exec_cmd("$files"), "file manager")
 
-rebind("SUPER", "C", dispatch("workspace", "name:calendar"), "calendar workspace")
-rebind("SUPER", "D", dispatch("workspace", "name:discord"), "Discord workspace")
-rebind("SUPER", "M", dispatch("workspace", "name:social"), "social workspace")
+rebind("SUPER", "C", focus_workspace_here("name:calendar"), "calendar workspace on focused monitor")
+rebind("SUPER", "D", focus_workspace_here("name:discord"), "Discord workspace on focused monitor")
+rebind("SUPER", "M", focus_workspace_here("name:social"), "social workspace on focused monitor")
 rebind("SUPER SHIFT", "C", dispatch("movetoworkspace", "name:calendar"), "move window to calendar workspace")
 rebind("SUPER SHIFT", "D", dispatch("movetoworkspace", "name:discord"), "move window to Discord workspace")
 rebind("SUPER SHIFT", "M", dispatch("movetoworkspace", "name:social"), "move window to social workspace")
+
+-- Keep numbered workspace selection monitor-local too. The physical keycodes
+-- 10 through 19 are the top-row keys 1 through 0.
+for workspace = 1, 10 do
+  rebind(
+    "SUPER",
+    "code:" .. tostring(workspace + 9),
+    focus_workspace_here(workspace),
+    "workspace " .. tostring(workspace) .. " on focused monitor"
+  )
+end
 
 rebind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), "help / cheat sheet")
 rebind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/Refresh.sh"), "refresh Waybar and menus")
@@ -217,19 +240,51 @@ hl.bind("Control_R + Right", dispatch("workspace", "m+1"), { description = "next
 unbind("SUPER CTRL", "Tab")
 bind("SUPER CTRL", "Tab", hl.dsp.group.next(), { description = "change active window in group" })
 
--- Laptop H/J/K/L navigation and resizing.
-rebind("CTRL ALT", "H", dispatch("resizeactive", "-50 0"), "resize left (-50)", { repeating = true })
-rebind("CTRL ALT", "L", dispatch("resizeactive", "50 0"), "resize right (+50)", { repeating = true })
-rebind("CTRL ALT", "K", dispatch("resizeactive", "0 -50"), "resize up (-50)", { repeating = true })
-rebind("CTRL ALT", "J", dispatch("resizeactive", "0 50"), "resize down (+50)", { repeating = true })
-rebind("SHIFT ALT", "H", dispatch("swapwindow", "l"), "swap window left")
-rebind("SHIFT ALT", "L", dispatch("swapwindow", "r"), "swap window right")
-rebind("SHIFT ALT", "K", dispatch("swapwindow", "u"), "swap window up")
-rebind("SHIFT ALT", "J", dispatch("swapwindow", "d"), "swap window down")
+-- H/J/K/L navigation, window movement and resizing.
+rebind("CTRL ALT", "H", dispatch("movewindow", "l"), "move window left")
+rebind("CTRL ALT", "L", dispatch("movewindow", "r"), "move window right")
+rebind("CTRL ALT", "K", dispatch("movewindow", "u"), "move window up")
+rebind("CTRL ALT", "J", dispatch("movewindow", "d"), "move window down")
+rebind("SHIFT ALT", "H", dispatch("resizeactive", "-50 0"), "resize left (-50)", { repeating = true })
+rebind("SHIFT ALT", "L", dispatch("resizeactive", "50 0"), "resize right (+50)", { repeating = true })
+rebind("SHIFT ALT", "K", dispatch("resizeactive", "0 -50"), "resize up (-50)", { repeating = true })
+rebind("SHIFT ALT", "J", dispatch("resizeactive", "0 50"), "resize down (+50)", { repeating = true })
 rebind("ALT", "H", dispatch("movefocus", "l"), "focus left")
 rebind("ALT", "L", dispatch("movefocus", "r"), "focus right")
 rebind("ALT", "K", dispatch("movefocus", "u"), "focus up")
 rebind("ALT", "J", dispatch("movefocus", "d"), "focus down")
+
+-- Retire the vendor arrow-key variants now that H/J/K/L owns these actions.
+for _, mods in ipairs({ "SUPER CTRL", "SUPER SHIFT", "SUPER ALT" }) do
+  for _, key in ipairs({ "left", "right", "up", "down" }) do
+    unbind(mods, key)
+  end
+end
+
+-- Swap the active workspaces shown on a dual-monitor setup without relying on
+-- output names, which can change between laptop and docked layouts.
+local function swap_monitor_workspaces()
+  local monitors = hl.get_monitors()
+  if #monitors ~= 2 then
+    if hl.notification and hl.notification.create then
+      hl.notification.create({ text = "Workspace swap needs exactly two monitors", timeout = 2000 })
+    end
+    return
+  end
+
+  hl.dispatch(hl.dsp.workspace.swap_monitors({
+    monitor1 = monitors[1].name,
+    monitor2 = monitors[2].name,
+  }))
+end
+
+rebind("CTRL ALT", "SPACE", swap_monitor_workspaces, "swap monitor workspaces")
+
+-- Moving a workspace transfers all of its windows to the adjacent monitor.
+unbind("SUPER CTRL", "F9")
+unbind("SUPER CTRL", "F10")
+rebind("CTRL ALT", "F9", dispatch("movecurrentworkspacetomonitor", "l"), "move workspace to left monitor")
+rebind("CTRL ALT", "F10", dispatch("movecurrentworkspacetomonitor", "r"), "move workspace to right monitor")
 
 -- Laptop screenshot layout. Laptops.conf's ALT+Print (10-second delay) is the
 -- personal mapping and therefore wins over the base file's conflicting

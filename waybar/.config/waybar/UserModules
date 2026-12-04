@@ -10,6 +10,7 @@
 "hyprland/workspaces#rw_name": {
 	"disable-scroll": true,
 	"all-outputs": true,
+	"move-to-monitor": true,
 	"warp-on-scroll": false,
 	"sort-by-number": true,
 	"show-special": false,
@@ -17,8 +18,12 @@
 	"on-scroll-up": "hyprctl dispatch workspace e+1",
 	"on-scroll-down": "hyprctl dispatch workspace e-1",
 	"persistent-workspaces": {
-		"*": 5
-	  },
+		"1": [],
+		"2": [],
+		"3": [],
+		"4": [],
+		"5": []
+	},
 	"format": "{name} {windows}",
 	"format-window-separator": " ",
 	"window-rewrite-default": " ",

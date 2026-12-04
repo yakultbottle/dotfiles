@@ -29,8 +29,9 @@ hl.config({
     kb_model = "",
     -- CapsLock still acts as Control, but retains the Caps_Lock keysym so
     -- compositor binds can distinguish it from physical Control_L/Control_R keys.
-    -- Keep the desktop keyboard's physical Alt/Super correction as well.
-    kb_options = "caps:ctrl_modifier,altwin:swap_alt_win",
+    -- The Varmilo is in Windows mode, so Alt and Super already match their
+    -- physical keycaps and do not need an XKB swap.
+    kb_options = "caps:ctrl_modifier",
     kb_rules = "",
     repeat_rate = 50,
     repeat_delay = 300,
@@ -82,6 +83,9 @@ hl.config({
   },
   cursor = {
     enable_hyprcursor = true,
+    no_warps = false,
+    warp_on_change_workspace = 2,
+    warp_on_monitor_change = 2,
   },
 })
 

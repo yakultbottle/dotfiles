@@ -15,3 +15,13 @@
 --     monitor = "eDP-1",
 --     layout = "dwindle",
 -- })
+hl.workspace_rule({ workspace = "3", layout = "scrolling" })
+hl.workspace_rule({
+    workspace = "name:game",
+    monitor = "HDMI-A-2",
+})
+hl.workspace_rule({
+    workspace = "name:discord",
+    monitor = "DP-4",
+    default = true,
+})
